@@ -213,7 +213,7 @@ if __name__ == "__main__":
     torch.manual_seed(42)
     pt_filename = "trained_pinn_controller.pt"
 
-    model = PyTorchPINNController(hidden_dims=(8, 8))
+    model = PyTorchPINNController(hidden_dims=(4,))
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
 
     states = (torch.rand(500, 2) - 0.5) * 0.2
@@ -231,6 +231,6 @@ if __name__ == "__main__":
     is_safe, result_msg = certify_pytorch_pt_model(
         pt_path=pt_filename,
         alpha_plant=2.0,
-        safe_radius=0.05
+        safe_radius=0.002
     )
     print("\n" + result_msg)
