@@ -121,9 +121,8 @@ def trusted_check(
     lo, hi = iv_bounds(out)
     c0 = max(abs(lo), abs(hi))
     Jlo_hi = [iv_bounds(x) for x in Jrow]
-    Jnom = [(l + h) / 2 for l, h in Jlo_hi]
-    eps_J = sum(((h - l) / 2 for l, h in Jlo_hi), Fr(0))
-
+    Jnom = [(lo + hi) / 2 for lo, hi in Jlo_hi]
+    eps_J = sum(((hi - lo) / 2 for lo, hi in Jlo_hi), Fr(0))
     kp, kd = -Jnom[0], -Jnom[1]
     s, t = kp - a0, kd + d0
     res.update(c0=c0, Jnom=Jnom, eps_J=eps_J, s=s, t=t)
