@@ -1,111 +1,130 @@
 from __future__ import annotations
 
-import hashlib
-import json
+import copy
 from fractions import Fraction as Fr
-from typing import Any, Dict, List
 
-from mpmath import mp
+import numpy as np
+import pytest
 
-mp.dps = 80
+from nonlinear_lyapunov.gfm_independent_verifier import independent_gfm_audit
+from nonlinear_lyapunov.gfm_inverter_verifier import (
+    load_and_verify_gfm_certificate,
+    trusted_check_gfm,
+    verify_gfm_certificate_dict,
+)
+from nonlinear_lyapunov.gfm_train_and_certify import (
+    actual_nn_jacobian_num,
+    build_gfm_certificate,
+    default_gfm_plant,
+    find_max_gfm_radius,
+    generate_reference_gfm,
+    solve_continuous_lyapunov_num,
+    train_gfm_controller,
+)
+from nonlinear_lyapunov.mimo_core import is_pd_rational_ldlt
+from nonlinear_lyapunov.train_and_certify import weights_to_fr
 
 
-def _mp_fr(val: str) -> Any:
-    q = Fr(val)
-    return mp.mpf(q.numerator) / mp.mpf(q.denominator)
-
-
-def _sylvester_pd_3x3(M: List[List[Any]], tol: Any = mp.mpf("1e-50")) -> bool:
-    """Independent 3x3 positive-definiteness check via Sylvester's leading principal minors."""
-    for i in range(3):
-        for j in range(i + 1, 3):
-            if abs(M[i][j] - M[j][i]) > tol:
-                return False
-    m1 = M[0][0]
-    m2 = M[0][0] * M[1][1] - M[0][1] * M[1][0]
-    m3 = (
-        M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1])
-        - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0])
-        + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0])
+@pytest.fixture(scope="module")
+def gfm_certified_bundle():
+    plant = default_gfm_plant()
+    Ws_np, bs_np = train_gfm_controller(seed=7, steps=1800)
+    Ws, bs = weights_to_fr(Ws_np, bs_np)
+    J0 = actual_nn_jacobian_num(Ws_np, bs_np)
+    de = float(plant["delta_eq"])
+    X0, M0, D0 = float(plant["X0"]), float(plant["M0"]), float(plant["D0"])
+    tau_v, kq = float(plant["tau_v"]), float(plant["kq"])
+    K_pd, K_pv = np.cos(de) / X0, np.sin(de) / X0
+    K_qd, K_qv = np.sin(de) / X0, (2.0 - np.cos(de)) / X0
+    A_num = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [(-K_pd + J0[0, 0]) / M0, (-D0 + J0[0, 1]) / M0, (-K_pv + J0[0, 2]) / M0],
+            [(-kq * K_qd + J0[1, 0]) / tau_v, J0[1, 1] / tau_v, (-1.0 - kq * K_qv + J0[1, 2]) / tau_v],
+        ]
     )
-    return bool(m1 > tol and m2 > tol and m3 > tol)
+    P_cand = solve_continuous_lyapunov_num(A_num, 2.0 * np.eye(3))
+    r_star = find_max_gfm_radius(Ws, bs, P_cand, plant, Fr(1, 10000), [Fr(2), Fr(2)])
+    assert r_star is not None and r_star > 0
+    return Ws, bs, P_cand, plant, r_star
 
 
-def _eval_mimo_nn_mp(Ws: List[List[List[Any]]], bs: List[List[Any]]) -> tuple[List[Any], List[List[Any]]]:
-    a = [mp.mpf(0), mp.mpf(0), mp.mpf(0)]
-    J = [[mp.mpf(1) if i == j else mp.mpf(0) for j in range(3)] for i in range(3)]
-    for W, b in zip(Ws[:-1], bs[:-1]):
-        z = [sum(w * x for w, x in zip(row, a)) + bb for row, bb in zip(W, b)]
-        a = [mp.tanh(zi) for zi in z]
-        sech2 = [1 - ai * ai for ai in a]
-        J = [
-            [sech2[i] * sum(W[i][m] * J[m][j] for m in range(len(J))) for j in range(3)]
-            for i in range(len(W))
-        ]
-    out = [sum(Ws[-1][r][m] * a[m] for m in range(len(a))) + bs[-1][r] for r in range(2)]
-    Jmat = [[sum(Ws[-1][r][m] * J[m][j] for m in range(len(J))) for j in range(3)] for r in range(2)]
-    return out, Jmat
+def test_gfm_nominal_and_independent_agreement(gfm_certified_bundle, tmp_path):
+    Ws, bs, P_cand, plant, r_star = gfm_certified_bundle
+    assert is_pd_rational_ldlt(P_cand) is True
+
+    r_cert = r_star * Fr(4, 5)
+    cert = build_gfm_certificate(
+        Ws, bs, P_cand, plant, r_cert, [Fr(2), Fr(2)], Fr(1, 10000), created_utc="2026-12-22T00:00:00Z"
+    )
+    cert_path = tmp_path / "gfm_cert.json"
+    import json
+
+    cert_path.write_text(json.dumps(cert), encoding="utf-8")
+    assert load_and_verify_gfm_certificate(str(cert_path))["ok"] is True
+    assert independent_gfm_audit(cert)["ok"] is True
 
 
-def independent_gfm_audit(cert: Dict[str, Any]) -> Dict[str, Any]:
-    """Independent 80-digit Sylvester & spectral cross-verifier for GFM certificates."""
-    reasons: List[str] = []
-    body = {k: v for k, v in cert.items() if k != "sha256"}
-    digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    if cert.get("sha256") != digest:
-        return {"ok": False, "reasons": ["independent SHA-256 integrity mismatch"]}
+def test_gfm_matrix_and_dimension_rejections(gfm_certified_bundle):
+    Ws, bs, P_cand, plant, r_star = gfm_certified_bundle
+    r_cert = r_star * Fr(4, 5)
 
-    p = {k: _mp_fr(v) for k, v in cert["plant"].items()}
-    Ws = [[[_mp_fr(x) for x in row] for row in layer] for layer in cert["weights"]]
-    bs = [[_mp_fr(x) for x in layer] for layer in cert["biases"]]
-    P = [[_mp_fr(x) for x in row] for row in cert["P"]]
-    r = _mp_fr(cert["r"])
-    u_max = [_mp_fr(x) for x in cert["u_max"]]
-    delta_impl = _mp_fr(cert["delta_impl"])
+    # Non-symmetric P rejected
+    P_nonsym = copy.deepcopy(P_cand)
+    P_nonsym[0][1] = P_nonsym[0][1] + Fr(1, 10)
+    assert trusted_check_gfm(Ws, bs, P_nonsym, plant, r_cert, Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
 
-    if not _sylvester_pd_3x3(P):
-        return {"ok": False, "reasons": ["P failed independent Sylvester 3x3 PD check"]}
+    # Singular / non-PD P rejected
+    P_sing = [[Fr(1), Fr(1), Fr(0)], [Fr(1), Fr(1), Fr(0)], [Fr(0), Fr(0), Fr(1)]]
+    assert trusted_check_gfm(Ws, bs, P_sing, plant, r_cert, Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
 
-    sin0, cos0 = mp.sin(p["delta_eq"]), mp.cos(p["delta_eq"])
-    K_pd = p["Vs"] * p["Vg"] * cos0 / p["X0"]
-    K_pv = p["Vg"] * sin0 / p["X0"]
-    K_qd = p["Vs"] * p["Vg"] * sin0 / p["X0"]
-    K_qv = (2 * p["Vs"] - p["Vg"] * cos0) / p["X0"]
+    # Wrong input dimension (2 inputs instead of 3) rejected
+    W_bad = [[[Fr(1), Fr(1)]], [[Fr(1), Fr(1)]]]
+    b_bad = [[Fr(0)], [Fr(0), Fr(0)]]
+    assert trusted_check_gfm(W_bad, b_bad, P_cand, plant, r_cert, Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
 
-    out0, Jmat = _eval_mimo_nn_mp(Ws, bs)
-    A = [
-        [mp.mpf(0), mp.mpf(1), mp.mpf(0)],
-        [(-K_pd + Jmat[0][0]) / p["M0"], (-p["D0"] + Jmat[0][1]) / p["M0"], (-K_pv + Jmat[0][2]) / p["M0"]],
-        [
-            (-p["kq"] * K_qd + Jmat[1][0]) / p["tau_v"],
-            Jmat[1][1] / p["tau_v"],
-            (-1 - p["kq"] * K_qv + Jmat[1][2]) / p["tau_v"],
-        ],
-    ]
 
-    Q_decay = [
-        [
-            -sum(A[k][i] * P[k][j] + P[i][k] * A[k][j] for k in range(3)) - (mp.mpf("0.5") if i == j else mp.mpf(0))
-            for j in range(3)
-        ]
-        for i in range(3)
-    ]
-    if not _sylvester_pd_3x3(Q_decay):
-        reasons.append("closed-loop decay matrix failed independent Sylvester 3x3 PD check")
+def test_gfm_uncertainty_equilibrium_and_channel_saturation(gfm_certified_bundle):
+    Ws, bs, P_cand, plant, r_star = gfm_certified_bundle
+    r_cert = r_star * Fr(4, 5)
 
-    norms = [mp.sqrt(sum(w * w for row in W for w in row)) for W in Ws]
-    prod = mp.mpf(1)
-    for n in norms:
-        prod *= n
-    dz, tot = r, mp.mpf(0)
-    for n in norms[:-1]:
-        dz = n * dz
-        tot += dz
-    eps_nn = mp.mpf("0.77") * prod * tot
+    # Excessive uncertainty in M, D, X exhausts margin -> REJECTED
+    plant_unc = {**plant, "dM": Fr(1, 5), "dD": Fr(1), "dX": Fr(1, 10)}
+    assert trusted_check_gfm(Ws, bs, P_cand, plant_unc, r_cert, Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
 
-    for ch in range(2):
-        ub = abs(out0[ch]) + (sum(abs(Jmat[ch][j]) for j in range(3)) + eps_nn) * r + delta_impl
-        if ub > u_max[ch]:
-            reasons.append(f"channel {ch} exceeded u_max in independent audit")
+    # Inconsistent equilibrium P_star -> REJECTED
+    plant_bad_eq = {**plant, "P_star": plant["P_star"] + Fr(1, 2)}
+    assert trusted_check_gfm(Ws, bs, P_cand, plant_bad_eq, r_cert, Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
 
-    return {"ok": len(reasons) == 0, "reasons": reasons}
+    # Independent channel saturation: u_P tight -> REJECTED
+    assert trusted_check_gfm(Ws, bs, P_cand, plant, r_cert, Fr(1, 10000), [Fr(1, 1000), Fr(2)])["ok"] is False
+    # Independent channel saturation: u_Q tight -> REJECTED
+    assert trusted_check_gfm(Ws, bs, P_cand, plant, r_cert, Fr(1, 10000), [Fr(2), Fr(1, 1000)])["ok"] is False
+
+    # Radius exceeding r* -> REJECTED
+    assert trusted_check_gfm(Ws, bs, P_cand, plant, Fr(1), Fr(1, 10000), [Fr(2), Fr(2)])["ok"] is False
+
+
+def test_gfm_tampering_and_reference_generation(gfm_certified_bundle, tmp_path):
+    Ws, bs, P_cand, plant, r_star = gfm_certified_bundle
+    cert = build_gfm_certificate(
+        Ws, bs, P_cand, plant, r_star * Fr(4, 5), [Fr(2), Fr(2)], Fr(1, 10000), created_utc="2026-12-22T00:00:00Z"
+    )
+
+    # Tamper network weight
+    bad_w = copy.deepcopy(cert)
+    bad_w["weights"][0][0][0] = "0"
+    assert verify_gfm_certificate_dict(bad_w)["ok"] is False
+    assert independent_gfm_audit(bad_w)["ok"] is False
+
+    # Tamper plant parameter X0
+    bad_plant = copy.deepcopy(cert)
+    bad_plant["plant"]["X0"] = "1/2"
+    assert verify_gfm_certificate_dict(bad_plant)["ok"] is False
+    assert independent_gfm_audit(bad_plant)["ok"] is False
+
+    # End-to-end reference GFM generation
+    out_file = tmp_path / "reference_gfm_certificate.json"
+    ref_cert = generate_reference_gfm(str(out_file))
+    assert load_and_verify_gfm_certificate(str(out_file))["ok"] is True
+    assert independent_gfm_audit(ref_cert)["ok"] is True
