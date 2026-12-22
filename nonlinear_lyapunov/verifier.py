@@ -7,7 +7,8 @@ from math import isqrt
 from typing import Any, Dict, List, Tuple
 
 from mpmath import iv, mp
-
+TOOL_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.1"
 TOOL_VERSION = "1.1.0"
 SCHEMA_VERSION = "1.1"
 
