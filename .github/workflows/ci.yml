@@ -20,8 +20,10 @@ steps:
 uses: actions/setup-python@v5
 with:
 python-version: ${{ matrix.python-version }}
+
 - name: Install dependencies
-run: python -m pip install --upgrade pip
+run: |
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 pip install torch --index-url https://pytorch.org
 
@@ -37,7 +39,7 @@ run: pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fa
 - name: Audit reference certificate and SBOM
 if: matrix.python-version == '3.11'
 run: |
-python -c "from fractions import Fraction as Fr; from nonlinear_lyapunov.train_and_certify import train_pendulum_controller, weights_to_fr, build_certificate, save_certificate; Ws_np, bs_np = train_pendulum_controller(seed=0, steps=1200); Ws, bs = weights_to_fr(Ws_np, bs_np); plant = {'a0': Fr(4), 'd0': Fr(1, 2), 'da': Fr(2, 5), 'dd': Fr(1, 10)}; cert = build_certificate(Ws, bs, plant, Fr(3, 50), Fr(3), Fr(1, 10000), created_utc='2026-12-22T00:00:00Z'); save_certificate(cert, 'artifacts/reference_certificate.json')"
+python -c "from fractions import Fraction as Fr; from nonlinear_lyapunov.train_and_certify import train_pendulum_controller, weights_to_fr, build_certificate, save_certificate; Ws_np, bs_np = train_pendulum_controller(seed=0, steps=1200); Ws, bs = weights_to_fr(Ws_np, bs_np); plant = dict(a0=Fr(4), d0=Fr(1,2), da=Fr(2,5), dd=Fr(1,10)); cert = build_certificate(Ws, bs, plant, Fr(3,50), Fr(3), Fr(1,10000), created_utc='2026-12-22T00-00-00Z'); save_certificate(cert, 'artifacts/reference_certificate.json')"
 python -m nonlinear_lyapunov.verify_certificate artifacts/reference_certificate.json
 cyclonedx-py environment -o sbom.json
 
