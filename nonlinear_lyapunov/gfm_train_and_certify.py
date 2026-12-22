@@ -51,7 +51,7 @@ def train_gfm_controller(
     """Untrusted trainer for a 3-state, 2-output tanh GFM inverter controller."""
     rng = np.random.default_rng(seed)
     X = rng.uniform(-0.12, 0.12, size=(3000, 3)).astype(np.float32)
-        K = np.array(
+    K = np.array(
         [
             [-2.5, -3.5, -0.5],
             [-0.5, -0.3, -3.0],
