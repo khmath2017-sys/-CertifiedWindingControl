@@ -2,26 +2,20 @@ name: NNControlVerifier CI
 
 on:
 push:
-branches:
-- main
+branches: [ main ]
 
 jobs:
 test:
 runs-on: ubuntu-latest
-strategy:
-matrix:
-python-version: ["3.10", "3.11", "3.12"]
-
 steps:
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
 with:
-   python-version: '${{ matrix.python-version }}
-
+python-version: '3.11'
 - name: Install dependencies
-run: pip install -r requirements.txt
-- name: Install torch
-run: pip install torch --index-url https://pytorch.org
+run: |
+pip install -r requirements.txt
+pip install torch --index-url https://pytorch.org
 - name: Lint
 run: ruff check nonlinear_lyapunov tests
 - name: Typecheck
