@@ -14,4 +14,5 @@ jobs:
       - run: pip install torch 
       - run: ruff check nonlinear_lyapunov tests
       - run: mypy --ignore-missing-imports nonlinear_lyapunov
-      - run: pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fail-under=95
+      - run: python -m pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fail-under=95
+
