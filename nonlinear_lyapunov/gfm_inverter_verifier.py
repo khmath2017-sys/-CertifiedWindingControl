@@ -152,7 +152,7 @@ def trusted_check_gfm(
         res["reasons"].append("failed to certify positive lower eigenvalue bound lam_min > 0")
         return res
 
-    M_lo, D_lo, X_lo = M0 - dM, D0 - dD, X0 - dX
+    M_lo, X_lo = M0 - dM, D0 - dD, X0 - dX
     eps_nn = mimo_eps_nn_bound(Ws, r_fr)
     j0_row0 = abs(Jnom[0][0]) + abs(Jnom[0][1]) + abs(Jnom[0][2])
 
