@@ -60,9 +60,9 @@ def train_gfm_controller(
     )
     Y = (X @ K.T).astype(np.float32)
 
-    W1 = rng.normal(0.0, 0.25, size=(hidden, 3)).astype(np.float32)
+    W1 = rng.normal(0.0, 0.05, size=(hidden, 3)).astype(np.float32)
     b1 = np.zeros(hidden, dtype=np.float32)
-    W2 = rng.normal(0.0, 0.25, size=(2, hidden)).astype(np.float32)
+    W2 = rng.normal(0.0, 0.05, size=(2, hidden)).astype(np.float32)
     b2 = np.zeros(2, dtype=np.float32)
 
     lr = np.float32(4e-3)
@@ -160,7 +160,7 @@ def default_gfm_plant() -> Dict[str, Fr]:
         "D0": Fr(3, 2),
         "dD": Fr(1, 50),
         "X0": X0,
-        "dX": Fr(1, 200),
+        "dX": Fr(1, 2000),
         "Vg": Vg,
         "Vs": Vs,
         "delta_eq": de,
@@ -168,7 +168,7 @@ def default_gfm_plant() -> Dict[str, Fr]:
         "kq": Fr(1, 2),
         "P_star": Vs * Vg * sin0 / X0,
         "Q_star": (Vs * Vs - Vs * Vg * cos0) / X0,
-        "w_max": Fr(1, 500),
+        "w_max": Fr(1, 5000),
     }
 
 
