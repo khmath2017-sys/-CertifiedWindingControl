@@ -11,7 +11,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - run: pip install torch --index-url https://pytorch.org
+      - run: pip install torch 
       - run: ruff check nonlinear_lyapunov tests
       - run: mypy --ignore-missing-imports nonlinear_lyapunov
       - run: pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fail-under=95
