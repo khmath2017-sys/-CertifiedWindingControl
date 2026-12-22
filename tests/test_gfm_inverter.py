@@ -43,7 +43,7 @@ def gfm_certified_bundle():
             [(-kq * K_qd + J0[1, 0]) / tau_v, J0[1, 1] / tau_v, (-1.0 - kq * K_qv + J0[1, 2]) / tau_v],
         ]
     )
-    P_cand = solve_continuous_lyapunov_num(A_num, 2.0 * np.eye(3))
+    P_cand = solve_continuous_lyapunov_num(A_num, 0.65* np.eye(3))
     r_star = find_max_gfm_radius(Ws, bs, P_cand, plant, Fr(1, 10000), [Fr(2), Fr(2)])
     assert r_star is not None and r_star > 0
     return Ws, bs, P_cand, plant, r_star
