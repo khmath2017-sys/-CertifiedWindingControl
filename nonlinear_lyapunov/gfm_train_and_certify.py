@@ -92,7 +92,7 @@ def find_max_gfm_radius(
     delta_impl: Fr,
     u_max: List[Fr],
     r_hi: Fr = Fr(1, 5),
-    iters: int = 16,
+    iters: int = 24,
 ) -> Optional[Fr]:
     """Binary search over r, re-verifying via trusted_check_gfm at every step."""
     lo, hi = Fr(0), r_hi
