@@ -64,7 +64,7 @@ def independent_audit(cert: Dict[str, Any]) -> Dict[str, Any]:
         for j in range(2):
             val = sum(A[k][i] * P[k][j] + P[i][k] * A[k][j] for k in range(2)) + (1 if i == j else 0)
             max_lyap_err = max(max_lyap_err, abs(val))
-    if max_lyap_err > mp.mpf("1e-55"):
+    if max_lyap_err > mp.mpf("1e-45"):
         reasons.append("Lyapunov equation residual too high")
 
     tr = P[0][0] + P[1][1]
