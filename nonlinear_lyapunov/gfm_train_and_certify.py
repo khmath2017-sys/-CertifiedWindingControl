@@ -144,9 +144,9 @@ def build_gfm_certificate(
 
 def default_gfm_plant() -> Dict[str, Fr]:
     de = Fr(1, 5)
-    Vs, Vg, X0 = Fr(1), Fr(1), Fr(1, 4)
-    # Exact consistent equilibrium setpoints within interval enclosure
+    Vs, Vg, X0 = Fr(1), Fr(1), Fr(1)
     from mpmath import iv
+
     from .verifier import iv_bounds, iv_q
 
     iv.dps = 60
@@ -155,16 +155,16 @@ def default_gfm_plant() -> Dict[str, Fr]:
     sin0 = (s_lo + s_hi) / 2
     cos0 = (c_lo + c_hi) / 2
     return {
-        "M0": Fr(2, 5),
-        "dM": Fr(1, 100),
-        "D0": Fr(3, 2),
-        "dD": Fr(1, 50),
+        "M0": Fr(1),
+        "dM": Fr(1, 500),
+        "D0": Fr(2),
+        "dD": Fr(1, 500),
         "X0": X0,
-        "dX": Fr(1, 2000),
+        "dX": Fr(1, 500),
         "Vg": Vg,
         "Vs": Vs,
         "delta_eq": de,
-        "tau_v": Fr(1, 5),
+        "tau_v": Fr(1),
         "kq": Fr(1, 2),
         "P_star": Vs * Vg * sin0 / X0,
         "Q_star": (Vs * Vs - Vs * Vg * cos0) / X0,
