@@ -81,9 +81,10 @@ def train_gfm_controller(
         b1 -= lr * db1
         W2 -= lr * dW2
         b2 -= lr * db2
-
+    b1.fill(0.0)
+    b2.fill(0.0)
     return [W1, W2], [b1, b2]
-
+    
 def find_max_gfm_radius(
     Ws: List[List[List[Fr]]],
     bs: List[List[Fr]],
