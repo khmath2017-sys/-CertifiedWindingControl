@@ -104,3 +104,9 @@ def test_verifier_edge_branches():
     bad_schema = copy.deepcopy(cert)
     bad_schema["schema_version"] = "0.9"
     assert verify_certificate_dict(bad_schema)["ok"] is False
+    from nonlinear_lyapunov.verifier import compute_certificate_hash
+    for field, val in [("P", [["0", "0"], ["0", "0"]]), ("c_star", "0"), ("rho_min", "0"), ("inner_level", "0")]:
+        tampered = copy.deepcopy(cert)
+        tampered[field] = val
+        tampered["sha256"] = compute_certificate_hash(tampered)
+        assert verify_certificate_dict(tampered)["ok"] is False
