@@ -94,11 +94,35 @@ def find_max_gfm_radius(
     delta_impl: Fr,
     u_max: List[Fr],
     r_hi: Fr = Fr(1, 5),
-    iters: int = 24,
+    iters: int = 16,
 ) -> Optional[Fr]:
-    """Binary search over r, re-verifying via trusted_check_gfm at every step."""
-    lo, hi = Fr(0), r_hi
-    best: Optional[Fr] = None
+    """Find a valid GFM radius inside the feasibility window and refine upward."""
+    candidates = [
+        Fr(1, 20),
+        Fr(1, 30),
+        Fr(1, 40),
+        Fr(1, 50),
+        Fr(1, 75),
+        Fr(1, 100),
+        Fr(1, 150),
+        Fr(1, 200),
+        Fr(1, 300),
+        Fr(1, 500),
+    ]
+    lo: Optional[Fr] = None
+    hi: Fr = r_hi
+    for r_try in candidates:
+        if r_try > r_hi:
+            continue
+        if trusted_check_gfm(Ws, bs, P_cand, plant, r_try, delta_impl, u_max)["ok"]:
+            lo = r_try
+            break
+        hi = r_try
+
+    if lo is None:
+        return None
+
+    best: Fr = lo
     for _ in range(iters):
         mid = (lo + hi) / 2
         if trusted_check_gfm(Ws, bs, P_cand, plant, mid, delta_impl, u_max)["ok"]:
@@ -107,6 +131,8 @@ def find_max_gfm_radius(
         else:
             hi = mid
     return best
+
+
 
 
 def build_gfm_certificate(
