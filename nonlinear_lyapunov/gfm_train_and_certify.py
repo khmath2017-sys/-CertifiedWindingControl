@@ -51,10 +51,10 @@ def train_gfm_controller(
     """Untrusted trainer for a 3-state, 2-output tanh GFM inverter controller."""
     rng = np.random.default_rng(seed)
     X = rng.uniform(-0.12, 0.12, size=(3000, 3)).astype(np.float32)
-    K = np.array(
+        K = np.array(
         [
-            [-1.8, -2.5, -0.4],
-            [-0.4, -0.2, -2.2],
+            [-2.5, -3.5, -0.5],
+            [-0.5, -0.3, -3.0],
         ],
         dtype=np.float32,
     )
@@ -156,12 +156,12 @@ def default_gfm_plant() -> Dict[str, Fr]:
     sin0 = (s_lo + s_hi) / 2
     cos0 = (c_lo + c_hi) / 2
     return {
-        "M0": Fr(1),
-        "dM": Fr(1, 500),
+            "M0": Fr(1),
+        "dM": Fr(1, 2000),
         "D0": Fr(2),
-        "dD": Fr(1, 500),
+        "dD": Fr(1, 2000),
         "X0": X0,
-        "dX": Fr(1, 500),
+        "dX": Fr(1, 2000),
         "Vg": Vg,
         "Vs": Vs,
         "delta_eq": de,
