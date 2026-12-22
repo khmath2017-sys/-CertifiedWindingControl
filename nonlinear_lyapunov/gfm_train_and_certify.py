@@ -60,12 +60,13 @@ def train_gfm_controller(
     )
     Y = (X @ K.T).astype(np.float32)
 
-    W1 = rng.normal(0.0, 0.05, size=(hidden, 3)).astype(np.float32)
+    W1 = rng.normal(0.0, 0.25, size=(hidden, 3)).astype(np.float32)
     b1 = np.zeros(hidden, dtype=np.float32)
-    W2 = rng.normal(0.0, 0.05, size=(2, hidden)).astype(np.float32)
+    W2 = rng.normal(0.0, 0.25, size=(2, hidden)).astype(np.float32)
     b2 = np.zeros(2, dtype=np.float32)
 
-    lr = np.float32(4e-3)
+    lr = np.float32(5e-2)
+
     N = np.float32(len(X))
     for _ in range(steps):
         z1 = X @ W1.T + b1
