@@ -1,0 +1,7 @@
+# Threats to Validity & Failure Modes (v1.1.0)
+
+1. **Unmodeled Physical Effects (Model Mismatch):** If the physical pendulum exhibits friction nonlinearities (Coulomb stiction), structural flexibility, or unmodeled time delays exceeding the margin absorbed by $(\Delta a, \Delta d, \delta_{\mathrm{impl}})$, physical trajectories may leave $E$ despite a valid mathematical certificate.
+2. **Numerical & Library Bugs (`mpmath` / Python):** While `verifier.py` avoids floating-point arithmetic in the Lyapunov check by using exact `fractions.Fraction`, it relies on `mpmath.iv` for `exp` evaluation inside `iv_tanh` and on the Python runtime. A bug in `mpmath` interval rounding could invalidate `c0` or `eps_J`.
+3. **User Misconfiguration of `delta_impl`:** `delta_impl` is an input parameter declared by the user, not automatically proved against target C/FPGA binary code. Setting `delta_impl` smaller than the actual hardware quantization/execution error invalidates deployment guarantees.
+4. **Unsupported Checkpoint Layers:** `load_pt_weights` expects plain `nn.Linear` + `nn.Tanh` layers. Loading checkpoints with normalization, dropout, or residual connections will either fail validation or misrepresent the network.
+5. **Conservative Radius Shrinkage:** Because Lipschitz and spectral norm bounds compound multiplicatively across layers, deeper networks or larger uncertainties can cause $r^*$ to shrink rapidly toward zero.
