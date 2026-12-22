@@ -67,7 +67,9 @@ def train_pendulum_controller(
         import torch.nn as nn
 
         torch.manual_seed(seed)
-        model = nn.Sequential(nn.Linear(2, hidden), nn.Tanh(), nn.Linear(hidden, 1))
+        l1 = nn.Linear(2, hidden)
+        l2 = nn.Linear(hidden, 1)
+        model = nn.Sequential(l1, nn.Tanh(), l2)
         opt = torch.optim.Adam(model.parameters(), lr=5e-3)
         xt = torch.from_numpy(X)
         yt = torch.from_numpy(Y)
@@ -76,8 +78,9 @@ def train_pendulum_controller(
             loss = ((model(xt) - yt) ** 2).mean()
             loss.backward()
             opt.step()
-        Ws = [p.detach().cpu().float().numpy().astype(np.float32) for p in [model[0].weight, model[2].weight]]
-        bs = [p.detach().cpu().float().numpy().astype(np.float32) for p in [model[0].bias, model[2].bias]]
+        Ws = [p.detach().cpu().float().numpy().astype(np.float32) for p in [l1.weight, l2.weight]]
+        bs = [p.detach().cpu().float().numpy().astype(np.float32) for p in [l1.bias, l2.bias]]
+
         return Ws, bs
     except ImportError:
         W1 = (rng.normal(0, 0.3, size=(hidden, 2))).astype(np.float32)
