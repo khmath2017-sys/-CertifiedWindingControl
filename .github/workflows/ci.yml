@@ -1,24 +1,17 @@
 name: NNControlVerifier CI
 
-on:
-push:
-branches: [ main ]
+on: [push, pull_request]
 
 jobs:
-test:
-runs-on: ubuntu-latest
-steps:
-- uses: actions/checkout@v4
-- uses: actions/setup-python@v5
-with:
-python-version: '3.11'
-- name: Install dependencies
-run: |
-pip install -r requirements.txt
-pip install torch --index-url https://pytorch.org
-- name: Lint
-run: ruff check nonlinear_lyapunov tests
-- name: Typecheck
-run: mypy --ignore-missing-imports nonlinear_lyapunov
-- name: Pytest
-run: pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fail-under=95
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pip install torch --index-url https://pytorch.org
+      - run: ruff check nonlinear_lyapunov tests
+      - run: mypy --ignore-missing-imports nonlinear_lyapunov
+      - run: pytest --cov=nonlinear_lyapunov.verifier --cov-report=term-missing --cov-fail-under=95
